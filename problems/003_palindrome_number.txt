@@ -1,0 +1,39 @@
+id: 3
+title: 回文数
+difficulty: Easy
+
+=== description ===
+给你一个整数 x，如果 x 是一个回文整数，返回 true；否则，返回 false。
+
+回文数是指正序（从左向右）和倒序（从右向左）读都是一样的整数。例如 121 是回文，而 123 不是。
+
+提示：负数不是回文数。
+
+=== examples ===
+x = 121 || true || 从左向右读为 121，从右向左读也为 121。
+x = -121 || false || 从左向右读为 -121，从右向左读为 121-，因此不是回文数。
+x = 10 || false || 从右向左读为 01，因此不是回文数。
+
+=== constraints ===
+-2^31 <= x <= 2^31 - 1
+
+=== starter_code ===
+// 回文数：判断整数是否为回文（负数不是回文）。
+is_palindrome :: (x: int) -> bool {
+    // TODO: 实现算法
+    return false;
+}
+
+=== driver ===
+main :: () {
+    args := get_command_line_arguments();
+    x, _, _ := string_to_int(args[1]);
+    if is_palindrome(x) { print("true"); } else { print("false"); }
+}
+
+=== test_cases ===
+121 => true
+-121 => false
+10 => false
+1221 => true
+0 => true

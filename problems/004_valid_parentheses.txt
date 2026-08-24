@@ -1,0 +1,41 @@
+id: 4
+title: 有效的括号
+difficulty: Easy
+
+=== description ===
+给定一个只包括 '('，')'，'{'，'}'，'['，']' 的字符串 s，判断字符串是否有效。
+
+有效字符串需满足：
+1. 左括号必须用相同类型的右括号闭合。
+2. 左括号必须以正确的顺序闭合。
+3. 每个右括号都有一个对应的相同类型的左括号。
+
+=== examples ===
+s = "()" || true ||
+s = "()[]{}" || true ||
+s = "(]" || false ||
+s = "([)]" || false ||
+
+=== constraints ===
+1 <= s.length <= 10^4
+s 仅由括号 '()[]{}' 组成
+
+=== starter_code ===
+// 有效的括号：判断只含 ()[]{} 的字符串是否有效。
+is_valid :: (s: string) -> bool {
+    // TODO: 实现算法
+    return false;
+}
+
+=== driver ===
+main :: () {
+    args := get_command_line_arguments();
+    if is_valid(args[1]) { print("true"); } else { print("false"); }
+}
+
+=== test_cases ===
+() => true
+()[]{} => true
+(] => false
+([)] => false
+{[]} => true

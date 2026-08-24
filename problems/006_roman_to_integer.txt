@@ -1,0 +1,45 @@
+id: 6
+title: 罗马数字转整数
+difficulty: Easy
+
+=== description ===
+罗马数字包含以下七种字符：I(1)、V(5)、X(10)、L(50)、C(100)、D(500)、M(1000)。
+
+给定一个罗马数字，将其转换成整数。
+
+例如，2 写作 II，12 写作 XII，27 写作 XXVII。
+
+罗马数字通常从左到右从大到小书写。但有六种特殊情况，小的数字在大的数字左边表示减法：
+IV(4)、IX(9)、XL(40)、XC(90)、CD(400)、CM(900)。
+
+=== examples ===
+s = "III" || 3 ||
+s = "LVIII" || 58 || L = 50, V = 5, III = 3。
+s = "MCMXCIV" || 1994 || M = 1000, CM = 900, XC = 90, IV = 4。
+
+=== constraints ===
+1 <= s.length <= 15
+s 仅包含字符 I、V、X、L、C、D、M
+题目数据保证 s 是一个有效的罗马数字
+
+=== starter_code ===
+// 罗马数字转整数。
+roman_to_int :: (s: string) -> int {
+    // TODO: 实现算法
+    return 0;
+}
+
+=== driver ===
+main :: () {
+    args := get_command_line_arguments();
+    print("%", roman_to_int(args[1]));
+}
+
+=== test_cases ===
+III => 3
+LVIII => 58
+MCMXCIV => 1994
+IX => 9
+XL => 40
+CD => 400
+MMXXIV => 2024

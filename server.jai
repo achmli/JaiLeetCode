@@ -10,7 +10,7 @@
 // 反序列化/序列化由各题在 problems.jai 中的 driver 自动完成。
 //
 // 可扩展点（接口）：
-//   - 题库：problems.jai 中的 problems 数组，直接添加 Problem 即可。
+//   - 题库：problems/ 目录下的题目文件（每道题一个 .txt，启动时自动加载）。
 //   - API：/api/problems、/api/problem?id=N、/api/judge（JSON）。
 //   - 编译器路径：下方 JAI_COMPILER_PATH 常量。
 // ============================================================================
@@ -356,7 +356,12 @@ main :: () {
     set_working_directory(exe_dir);
 
     init_problems();
-    for problems { array_add(*solved_status, false); }
+    max_id: s32 = 0;
+    for problems {
+        if it.id > max_id max_id = it.id;
+    }
+    // solved_status 按题目 id 下标访问，因此按最大 id 分配容量。
+    for 0..max_id { array_add(*solved_status, false); }
 
     if !Socket.socket_init() {
         print("Failed to initialize sockets.\n");

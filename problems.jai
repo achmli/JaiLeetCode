@@ -1,11 +1,11 @@
 // ============================================================================
-// 题目定义（Jai 版 LeetCode 的题库）
+// 题库加载器
 //
-// 每道题用户实现一个【带类型签名】的函数，例如：
-//     two_sum :: (nums: [] int, target: int) -> [2] int
-// 判题时，每道题配有一个 driver（见各题的 driver 字段），负责：
-//     把字符串测试用例反序列化成类型化参数 -> 调用用户函数 -> 把结果序列化成字符串。
-// 用户不需要关心字符串解析/序列化。
+// 题目以文件形式存放在 problems/ 目录：每个题目一个 .txt 文件，使用分节文本格式。
+// 服务器启动时（init_problems）扫描该目录，解析每个文件，生成 Problem。
+//
+// 新增题目：在 problems/ 下新建一个 .txt 文件即可，无需改代码。
+// 文件格式见 README.md 的「如何新增题目」一节。
 // ============================================================================
 
 Problem :: struct {
@@ -33,204 +33,196 @@ Test_Case :: struct {
 
 problems: [..] Problem;
 
+PROBLEMS_DIR :: "problems";
+
+File_Utilities :: #import "File_Utilities";
+
+// ----------------------------------------------------------------------------
+// 分节文本解析
+//
+// 题目文件格式：
+//   id: 1
+//   title: 两数之和
+//   difficulty: Easy
+//
+//   === description ===
+//   多行题目描述……
+//
+//   === examples ===
+//   输入 || 输出 || 解释
+//
+//   === constraints ===
+//   每行一条约束
+//
+//   === starter_code ===
+//   起始代码（多行 Jai）
+//
+//   === driver ===
+//   判题 driver（多行 Jai，内含 main）
+//
+//   === test_cases ===
+//   输入 => 期望输出
+// ----------------------------------------------------------------------------
+
+// 判断一行是否是分节标记 "=== name ==="。
+section_name_from_line :: (line: string) -> string, bool {
+    t := trim(line);
+    if !begins_with(t, "===") return "", false;
+    if !ends_with(t, "===") return "", false;
+    if t.count <= 6 return "", false;
+    name := trim(slice(t, 3, t.count - 6));
+    if name.count == 0 return "", false;
+    return name, true;
+}
+
+// 把某个分节里累积的多行内容转成字符串，并去掉末尾空白（含末尾空行）。
+section_content :: (builder: *String_Builder) -> string {
+    return trim_right(builder_to_string(builder));
+}
+
+parse_examples :: (content: string) -> [] Example {
+    result: [..] Example;
+    lines := split(content, "\n");
+    for lines {
+        t := trim(it);
+        if t.count == 0 continue;
+        parts := split(t, "||");
+        ex: Example;
+        if parts.count > 0 ex.input = trim(parts[0]);
+        if parts.count > 1 ex.output = trim(parts[1]);
+        if parts.count > 2 ex.explanation = trim(parts[2]);
+        array_add(*result, ex);
+    }
+    return result;
+}
+
+parse_lines :: (content: string) -> [] string {
+    result: [..] string;
+    lines := split(content, "\n");
+    for lines {
+        t := trim(it);
+        if t.count == 0 continue;
+        array_add(*result, t);
+    }
+    return result;
+}
+
+parse_test_cases :: (content: string) -> [] Test_Case {
+    result: [..] Test_Case;
+    lines := split(content, "\n");
+    for lines {
+        t := trim(it);
+        if t.count == 0 continue;
+        tc: Test_Case;
+        found, input, expected := split_from_left(t, "=>");
+        if found {
+            tc.input = trim(input);
+            tc.expected = trim(expected);
+        } else {
+            tc.input = t;
+            tc.expected = "";
+        }
+        array_add(*result, tc);
+    }
+    return result;
+}
+
+// 把一个分节的内容写入 Problem 的对应字段。
+apply_section :: (p: *Problem, name: string, builder: *String_Builder) {
+    content := section_content(builder);
+    if name == "description" {
+        p.description = content;
+    } else if name == "examples" {
+        p.examples = parse_examples(content);
+    } else if name == "constraints" {
+        p.constraints = parse_lines(content);
+    } else if name == "starter_code" {
+        p.starter_code = content;
+    } else if name == "driver" {
+        p.driver = content;
+    } else if name == "test_cases" {
+        p.test_cases = parse_test_cases(content);
+    }
+}
+
+// 解析一个题目文件的内容。
+parse_problem :: (text: string) -> Problem, bool {
+    p: Problem;
+    p.id = -1;
+
+    lines := split(text, "\n");
+
+    section := "";               // 当前分节名；"" 表示文件头（id / title / difficulty）
+    builder: String_Builder;
+
+    for lines {
+        name, is_section := section_name_from_line(it);
+        if is_section {
+            apply_section(*p, section, *builder);
+            section = name;
+            continue;
+        }
+
+        if section == "" {
+            t := trim(it);
+            if t.count == 0 continue;
+            found, key, value := split_from_left(t, #char ":");
+            if !found continue;
+            key = trim(key);
+            value = trim(value);
+            if key == "id" {
+                v, ok, _ := string_to_int(value);
+                if ok p.id = cast(s32) v;
+            } else if key == "title" {
+                p.title = value;
+            } else if key == "difficulty" {
+                p.difficulty = value;
+            }
+        } else {
+            append(*builder, it);
+            append(*builder, "\n");
+        }
+    }
+    apply_section(*p, section, *builder);
+
+    if p.id < 0 return .{}, false;
+    if p.title.count == 0 return .{}, false;
+    if p.driver.count == 0 return .{}, false;
+    return p, true;
+}
+
+sort_problems :: () {
+    for i: 1..problems.count-1 {
+        key := problems[i];
+        j := i - 1;
+        while (j >= 0) && (problems[j].id > key.id) {
+            problems[j + 1] = problems[j];
+            j -= 1;
+        }
+        problems[j + 1] = key;
+    }
+}
+
+// 扫描 problems/ 目录，加载所有 .txt 题目文件。
 init_problems :: () {
-    // ---------------------------------------------------------------- 1
-    {
-        p: Problem;
-        p.id = 1;
-        p.title = "两数之和";
-        p.difficulty = "Easy";
-        p.description = #string END
-给定一个整数数组 nums 和一个整数目标值 target，请你在该数组中找出和为目标值 target 的那两个整数，并返回它们的数组下标。
-
-你可以假设每种输入只会对应一个答案，并且你不能使用两次相同的元素。
-
-你可以按任意顺序返回答案。
-END
-        p.examples = .[
-            Example.{input = "nums = [2,7,11,15], target = 9", output = "[0,1]", explanation = "因为 nums[0] + nums[1] == 9，返回 [0,1]。"},
-            Example.{input = "nums = [3,2,4], target = 6",    output = "[1,2]", explanation = ""},
-            Example.{input = "nums = [3,3], target = 6",      output = "[0,1]", explanation = ""},
-        ];
-        p.constraints = .[
-            "2 <= nums.length <= 10^4",
-            "-10^9 <= nums[i] <= 10^9",
-            "-10^9 <= target <= 10^9",
-            "只会存在一个有效答案",
-        ];
-        p.starter_code = #string END
-// 两数之和：在 nums 中找出两个和为 target 的数，返回它们的下标。
-two_sum :: (nums: [] int, target: int) -> [2] int {
-    // TODO: 实现算法，返回两个下标
-    return .[0, 0];
-}
-END
-        p.driver = #string END
-main :: () {
-    args := get_command_line_arguments();
-    input := args[1];
-    semi := find_index_from_left(input, #char ";");
-    nums_str := slice(input, 0, semi);
-    target_str := slice(input, semi + 1, input.count - semi - 1);
-    target, _, _ := string_to_int(target_str);
-    parts := split(nums_str, ",");
-    nums := NewArray(parts.count, int);
-    for i: 0..parts.count-1 {
-        v, _, _ := string_to_int(parts[i]);
-        nums[i] = v;
-    }
-    result := two_sum(nums, target);
-    if result.count == 2 {
-        print("%,%", result[0], result[1]);
-    }
-}
-END
-        p.test_cases = .[
-            Test_Case.{input = "2,7,11,15;9", expected = "0,1"},
-            Test_Case.{input = "3,2,4;6",      expected = "1,2"},
-            Test_Case.{input = "3,3;6",        expected = "0,1"},
-            Test_Case.{input = "1,5,8,3;8",    expected = "1,3"},
-            Test_Case.{input = "-3,4,3,90;0",  expected = "0,2"},
-        ];
+    files := File_Utilities.file_list(PROBLEMS_DIR);
+    for files {
+        if !ends_with(it, ".txt") continue;
+        content, ok := File.read_entire_file(it, log_errors=false);
+        if !ok {
+            print("Warning: 无法读取题目文件 '%'\n", it);
+            continue;
+        }
+        normalize_line_endings(*content);
+        p, ok2 := parse_problem(content);
+        if !ok2 {
+            print("Warning: 无法解析题目文件 '%'\n", it);
+            continue;
+        }
         array_add(*problems, p);
     }
-
-    // ---------------------------------------------------------------- 2
-    {
-        p: Problem;
-        p.id = 2;
-        p.title = "整数反转";
-        p.difficulty = "Easy";
-        p.description = #string END
-给你一个 32 位有符号整数 x，返回将 x 中的数字部分反转后的结果。
-
-如果反转后整数超过 32 位有符号整数的范围 [-2^31, 2^31 - 1]，就返回 0。
-
-假设环境不允许存储 64 位整数（有符号或无符号）。
-END
-        p.examples = .[
-            Example.{input = "x = 123",  output = "321",  explanation = ""},
-            Example.{input = "x = -123", output = "-321", explanation = ""},
-            Example.{input = "x = 120",  output = "21",   explanation = ""},
-        ];
-        p.constraints = .[
-            "-2^31 <= x <= 2^31 - 1",
-        ];
-        p.starter_code = #string END
-// 整数反转：反转 32 位有符号整数的数字部分，溢出返回 0。
-reverse :: (x: int) -> int {
-    // TODO: 实现算法
-    return 0;
-}
-END
-        p.driver = #string END
-main :: () {
-    args := get_command_line_arguments();
-    x, _, _ := string_to_int(args[1]);
-    print("%", reverse(x));
-}
-END
-        p.test_cases = .[
-            Test_Case.{input = "123",         expected = "321"},
-            Test_Case.{input = "-123",        expected = "-321"},
-            Test_Case.{input = "120",         expected = "21"},
-            Test_Case.{input = "1534236469",  expected = "0"},
-            Test_Case.{input = "-2147483648", expected = "0"},
-        ];
-        array_add(*problems, p);
-    }
-
-    // ---------------------------------------------------------------- 3
-    {
-        p: Problem;
-        p.id = 3;
-        p.title = "回文数";
-        p.difficulty = "Easy";
-        p.description = #string END
-给你一个整数 x，如果 x 是一个回文整数，返回 true；否则，返回 false。
-
-回文数是指正序（从左向右）和倒序（从右向左）读都是一样的整数。例如 121 是回文，而 123 不是。
-
-提示：负数不是回文数。
-END
-        p.examples = .[
-            Example.{input = "x = 121",  output = "true",  explanation = "从左向右读为 121，从右向左读也为 121。"},
-            Example.{input = "x = -121", output = "false", explanation = "从左向右读为 -121，从右向左读为 121-，因此不是回文数。"},
-            Example.{input = "x = 10",   output = "false", explanation = "从右向左读为 01，因此不是回文数。"},
-        ];
-        p.constraints = .[
-            "-2^31 <= x <= 2^31 - 1",
-        ];
-        p.starter_code = #string END
-// 回文数：判断整数是否为回文（负数不是回文）。
-is_palindrome :: (x: int) -> bool {
-    // TODO: 实现算法
-    return false;
-}
-END
-        p.driver = #string END
-main :: () {
-    args := get_command_line_arguments();
-    x, _, _ := string_to_int(args[1]);
-    if is_palindrome(x) { print("true"); } else { print("false"); }
-}
-END
-        p.test_cases = .[
-            Test_Case.{input = "121",  expected = "true"},
-            Test_Case.{input = "-121", expected = "false"},
-            Test_Case.{input = "10",   expected = "false"},
-            Test_Case.{input = "1221", expected = "true"},
-            Test_Case.{input = "0",    expected = "true"},
-        ];
-        array_add(*problems, p);
-    }
-
-    // ---------------------------------------------------------------- 4
-    {
-        p: Problem;
-        p.id = 4;
-        p.title = "有效的括号";
-        p.difficulty = "Easy";
-        p.description = #string END
-给定一个只包括 '('，')'，'{'，'}'，'['，']' 的字符串 s，判断字符串是否有效。
-
-有效字符串需满足：
-1. 左括号必须用相同类型的右括号闭合。
-2. 左括号必须以正确的顺序闭合。
-3. 每个右括号都有一个对应的相同类型的左括号。
-END
-        p.examples = .[
-            Example.{input = "s = \"()\"",     output = "true",  explanation = ""},
-            Example.{input = "s = \"()[]{}\"", output = "true",  explanation = ""},
-            Example.{input = "s = \"(]\"",     output = "false", explanation = ""},
-            Example.{input = "s = \"([)]\"",   output = "false", explanation = ""},
-        ];
-        p.constraints = .[
-            "1 <= s.length <= 10^4",
-            "s 仅由括号 '()[]{}' 组成",
-        ];
-        p.starter_code = #string END
-// 有效的括号：判断只含 ()[]{} 的字符串是否有效。
-is_valid :: (s: string) -> bool {
-    // TODO: 实现算法
-    return false;
-}
-END
-        p.driver = #string END
-main :: () {
-    args := get_command_line_arguments();
-    if is_valid(args[1]) { print("true"); } else { print("false"); }
-}
-END
-        p.test_cases = .[
-            Test_Case.{input = "()",     expected = "true"},
-            Test_Case.{input = "()[]{}", expected = "true"},
-            Test_Case.{input = "(]",     expected = "false"},
-            Test_Case.{input = "([)]",   expected = "false"},
-            Test_Case.{input = "{[]}",   expected = "true"},
-        ];
-        array_add(*problems, p);
-    }
+    sort_problems();
+    print("已从 '%' 加载 % 道题。\n", PROBLEMS_DIR, problems.count);
 }
 
 find_problem :: (id: s32) -> *Problem {

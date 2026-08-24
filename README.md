@@ -90,15 +90,55 @@ main :: () {
 
 编译失败时返回 `{"status":"compile_error","error":"<jai 编译错误信息>"}`。
 
-## 如何新增题目（扩展）
+## 如何新增题目
 
-编辑 `problems.jai`，在 `init_problems()` 里添加一个 `Problem` 并 `array_add(*problems, p)`：
+在 `problems/` 目录下新建一个 `.txt` 文件（文件名随意，建议用「编号_英文名.txt」），按下面的分节格式填写，然后**重启服务器**即可（无需改代码、无需重新编译）：
 
-- `id`、`title`、`difficulty`（"Easy"/"Medium"/"Hard"）
-- `description`、`examples`、`constraints`
-- `starter_code`：展示给用户的起始代码（类型化函数签名 + TODO 体）
-- `driver`：该题的判题 driver（反序列化输入 → 调用函数 → 序列化输出，内含 `main`）
-- `test_cases`：`{input, expected}` 数组（input 是传给 driver 的字符串，expected 是期望输出）
+```text
+id: 7
+title: 题目名称
+difficulty: Easy
+
+=== description ===
+题目描述（可多行，空行会保留为段落分隔）
+
+=== examples ===
+输入 || 输出 || 解释（解释可省略）
+输入2 || 输出2 ||
+
+=== constraints ===
+每行一条约束
+
+=== starter_code ===
+// 展示给用户的起始代码（含类型签名 + TODO 体）
+my_func :: (x: int) -> int {
+    // TODO: 实现算法
+    return 0;
+}
+
+=== driver ===
+main :: () {
+    args := get_command_line_arguments();
+    x, _, _ := string_to_int(args[1]);
+    print("%", my_func(x));
+}
+
+=== test_cases ===
+输入1 => 期望输出1
+输入2 => 期望输出2
+```
+
+字段说明：
+
+- 文件头三行：`id`（题目编号，唯一）、`title`（标题）、`difficulty`（"Easy"/"Medium"/"Hard"）。
+- 每个 `=== 名称 ===` 开始一个分节，内容直到下一个分节标记或文件结束。
+  - `description`：题目描述，多行，可含空行。
+  - `examples`：每行一个示例，用 `||` 分隔「输入 / 输出 / 解释」。
+  - `constraints`：每行一条约束。
+  - `starter_code`：展示给用户的起始代码（类型化函数签名 + TODO 体）。
+  - `driver`：判题 driver（把测试输入反序列化 → 调用用户函数 → 序列化输出），必须包含 `main`。
+  - `test_cases`：每行一个用例，用 `=>` 分隔「输入 / 期望输出」。
+- 服务器启动时会扫描 `problems/` 目录并按 `id` 升序排列，修改题目后重启服务器即可生效。
 
 ## 目录结构
 
@@ -106,7 +146,8 @@ main :: () {
 JaiLeetCode/
 ├── server.jai      # HTTP 服务器 + 路由 + 判题机（主程序）
 ├── json.jai        # 极简 JSON 解析 / 转义
-├── problems.jai    # 题库定义
+├── problems.jai    # 题库加载器（扫描 problems/ 目录）
+├── problems/       # 题目目录（每道题一个 .txt 文件）
 ├── web/            # 前端静态文件
 │   ├── index.html
 │   ├── style.css

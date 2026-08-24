@@ -1,0 +1,36 @@
+id: 5
+title: 爬楼梯
+difficulty: Easy
+
+=== description ===
+假设你正在爬楼梯。需要 n 阶你才能到达楼顶。
+
+每次你可以爬 1 或 2 个台阶。你有多少种不同的方法可以爬到楼顶呢？
+
+=== examples ===
+n = 2 || 2 || 有两种方法：1 阶 + 1 阶，或 2 阶。
+n = 3 || 3 || 有三种方法：1+1+1、1+2、2+1。
+
+=== constraints ===
+1 <= n <= 45
+
+=== starter_code ===
+// 爬楼梯：每次爬 1 或 2 阶，返回爬到 n 阶的方法数。
+climb_stairs :: (n: int) -> int {
+    // TODO: 实现算法
+    return 0;
+}
+
+=== driver ===
+main :: () {
+    args := get_command_line_arguments();
+    n, _, _ := string_to_int(args[1]);
+    print("%", climb_stairs(n));
+}
+
+=== test_cases ===
+2 => 2
+3 => 3
+4 => 5
+5 => 8
+45 => 1836311903
